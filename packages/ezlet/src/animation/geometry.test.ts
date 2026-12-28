@@ -8,7 +8,6 @@ describe("getStackTransform", () => {
     ).toEqual({
       y: 120 + 14 * 2,
       scale: 1,
-      opacity: 1,
       zIndex: 998,
     });
   });
@@ -24,7 +23,6 @@ describe("getStackTransform", () => {
         peek: 14,
       }),
     ).toMatchObject({
-      opacity: 1,
       scale: 0.94,
       y: -14,
       zIndex: 999,

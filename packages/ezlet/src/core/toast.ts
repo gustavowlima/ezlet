@@ -13,6 +13,26 @@ const timers = new Map<ToastId, PausableTimer>();
 const removeTimers = new Map<ToastId, ReturnType<typeof setTimeout>>();
 const REMOVE_DELAY = 220;
 
+type HoldReason = "hover" | "focus" | "hidden";
+const holds = new Set<HoldReason>();
+
+/** Freezes every timer, including those of toasts created later, until all reasons are released. */
+export function holdTimers(reason: HoldReason, held: boolean) {
+  if (held) {
+    holds.add(reason);
+  } else if (!holds.delete(reason)) {
+    return;
+  }
+
+  for (const timer of timers.values()) {
+    if (holds.size > 0) {
+      timer.pause();
+    } else {
+      timer.resume();
+    }
+  }
+}
+
 function clearRemoveTimer(id: ToastId) {
   const timer = removeTimers.get(id);
   if (!timer) {
@@ -58,15 +78,17 @@ function scheduleToast(toast: ToastT) {
     return;
   }
 
-  timers.set(
-    toast.id,
-    new PausableTimer(() => {
-      toastStore.dismiss(toast.id);
-      toast.onAutoClose?.(toast);
-      timers.delete(toast.id);
-      scheduleRemove(toast.id);
-    }, toast.duration),
-  );
+  const timer = new PausableTimer(() => {
+    toastStore.dismiss(toast.id);
+    toast.onAutoClose?.(toast);
+    timers.delete(toast.id);
+    scheduleRemove(toast.id);
+  }, toast.duration);
+
+  if (holds.size > 0) {
+    timer.pause();
+  }
+  timers.set(toast.id, timer);
 }
 
 function createToast(title: ToastOptions["title"], options: ToastOptions = {}) {
@@ -85,6 +107,7 @@ export interface ToastApi {
   success: (title: ToastOptions["title"], options?: ToastOptions) => ToastId;
   error: (title: ToastOptions["title"], options?: ToastOptions) => ToastId;
   info: (title: ToastOptions["title"], options?: ToastOptions) => ToastId;
+  warning: (title: ToastOptions["title"], options?: ToastOptions) => ToastId;
   loading: (title: ToastOptions["title"], options?: ToastOptions) => ToastId;
   custom: (render: NonNullable<ToastOptions["render"]>, options?: ToastOptions) => ToastId;
   update: (id: ToastId, options: Omit<ToastUpdateOptions, "id">) => ToastT | undefined;
@@ -99,6 +122,7 @@ export const toast: ToastApi = Object.assign(createToast, {
   success: variant("success"),
   error: variant("error"),
   info: variant("info"),
+  warning: variant("warning"),
   loading(title: ToastOptions["title"], options: ToastOptions = {}) {
     return createToast(title, { ...options, variant: "loading", duration: Number.POSITIVE_INFINITY });
   },
@@ -143,6 +167,7 @@ export const toast: ToastApi = Object.assign(createToast, {
       const value = await promise;
       const successOptions = resolveOptions(options.success, value);
       toast.update(id, {
+        duration: options.duration,
         ...successOptions,
         title: resolveMessage(options.messages.success, value),
         variant: "success",
@@ -151,6 +176,7 @@ export const toast: ToastApi = Object.assign(createToast, {
     } catch (error) {
       const errorOptions = resolveOptions(options.error, error);
       toast.update(id, {
+        duration: options.duration,
         ...errorOptions,
         title: resolveErrorMessage(options.messages.error, error),
         variant: "error",
@@ -175,4 +201,5 @@ export function clearToastTimersForTests() {
     clearTimeout(timer);
   }
   removeTimers.clear();
+  holds.clear();
 }

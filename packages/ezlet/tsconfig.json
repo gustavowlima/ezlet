@@ -20,6 +20,6 @@
     "noUnusedParameters": false,
     "noPropertyAccessFromIndexSignature": false
   },
-  "include": ["src", "test", "scripts", "bunfig.toml", "tsdown.config.ts"],
+  "include": ["src", "test", "scripts", "bunfig.toml", "tsdown.config.mjs"],
   "exclude": ["dist", "node_modules"]
 }

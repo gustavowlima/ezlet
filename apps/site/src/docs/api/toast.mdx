@@ -14,6 +14,7 @@ toast("Default notification");
 toast.success("Changes saved");
 toast.error("Something went wrong");
 toast.info("Update available");
+toast.warning("Storage almost full");
 toast.loading("Processing…");
 
 // Promise — chains loading → success / error automatically
@@ -40,13 +41,16 @@ toast.dismiss();     // all
 |--------|------|---------|-------------|
 | `title` | `ReactNode` | — | Primary text. |
 | `description` | `ReactNode` | — | Secondary line below title. |
-| `variant` | `ToastVariant` | `"neutral"` | `"success"` \| `"error"` \| `"info"` \| `"loading"`. |
-| `duration` | `number` | `4200` | Auto-dismiss delay in ms. `0` = persistent. |
+| `variant` | `ToastVariant` | `"default"` | `"success"` \| `"error"` \| `"info"` \| `"warning"` \| `"loading"`. |
+| `duration` | `number` | `4000` | Auto-dismiss delay in ms. `0` = persistent. Falls back to `<Toaster duration>`. |
 | `action` | `ToastAction` | — | `{ label, onClick }` button appended to the toast. |
-| `onDismiss` | `(id: string) => void` | — | Called when the toast is dismissed. |
-| `id` | `string` | auto | Force a specific id (useful for deduplication). |
+| `onDismiss` | `(toast: ToastT) => void` | — | Called once when the toast is dismissed by the user or `toast.dismiss()`. |
+| `onAutoClose` | `(toast: ToastT) => void` | — | Called when the duration elapses. |
+| `id` | `string \| number` | auto | Force a specific id (useful for deduplication). |
 
 ## toast.promise options
+
+`toast.promise` returns the original promise, so a rejection still reaches you: `await` it or add a `.catch()`.
 
 | Option | Type | Description |
 |--------|------|-------------|

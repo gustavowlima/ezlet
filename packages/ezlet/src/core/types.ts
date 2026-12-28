@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 export type ToastId = string | number;
 
-export type ToastVariant = "default" | "success" | "error" | "info" | "loading" | "custom";
+export type ToastVariant = "default" | "success" | "error" | "info" | "warning" | "loading" | "custom";
 
 export type ToastStatus = "visible" | "dismissed";
 
@@ -101,6 +101,7 @@ export interface ToasterTransition {
 }
 
 export interface ToasterProps {
+  portalTarget?: HTMLElement;
   position?: ToastPosition;
   theme?: ToastTheme;
   visibleToasts?: number;

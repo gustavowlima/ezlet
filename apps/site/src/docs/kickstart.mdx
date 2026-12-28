@@ -37,13 +37,13 @@ export default function App() {
     <div className="flex flex-wrap justify-center gap-2">
       <PreviewBtn label="Success" onClick={() => toast.success("Saved")} />
       <PreviewBtn label="Error" onClick={() => toast.error("Something went wrong")} />
-      <PreviewBtn label="Warning" onClick={() => toast.info("Heads up")} />
+      <PreviewBtn label="Warning" onClick={() => toast.warning("Heads up")} />
       <PreviewBtn label="Info" onClick={() => toast("Queued")} />
     </div>
   }
   code={`toast.success("Saved");
 toast.error("Something went wrong");
-toast.info("Heads up");
+toast.warning("Heads up");
 toast("Queued");`}
 />
 

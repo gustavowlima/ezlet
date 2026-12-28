@@ -33,13 +33,6 @@ export const exitSpring: Transition = {
   duration: 0.4,
 };
 
-/** Crossfade/blur swap of the inner content. */
-export const contentSpring: Transition = {
-  type: "spring",
-  bounce: 0.1,
-  duration: 0.5,
-};
-
 /** Bouncy "pop" of the icon when a toast appears or changes state. */
 export const iconSpring: Transition = {
   type: "spring",

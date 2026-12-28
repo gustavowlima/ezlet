@@ -40,7 +40,7 @@
     },
     "packages/ezlet": {
       "name": "ezlet",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "dependencies": {
         "motion": "^12.42.0",
       },

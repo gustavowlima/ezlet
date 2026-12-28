@@ -187,7 +187,7 @@ ezlet/
 - [x] `theme=light|dark|system` e `classNames` iniciais.
 - [x] Exportar `./styles.css`.
 - [x] Finalizar `icons` e render/custom slots.
-- [ ] Finalizar tokens de gap/width.
+- [x] Finalizar tokens de width/radius (gap continua prop do `Toaster`).
 
 ### Task 8 — Build, playground e docs
 - [x] `tsdown` para ESM + `.d.ts` + CSS.
@@ -208,3 +208,32 @@ ezlet/
 - `bun run build` — confere saída ESM + `.d.ts` + `styles.css` e o `exports` resolvendo.
 - Sanidade de performance: DevTools Performance — confirmar que stacking usa transform/opacity
   compostos e não dispara layout/paint por frame.
+
+## Revisão 2026-12-28
+
+- [x] Pílula compacta com largura do conteúdo; expande só quando há algo a revelar.
+- [x] Timers pausam por hover, foco e aba oculta, inclusive para toasts que chegam depois.
+- [x] CSS injetado em runtime (SSR em Node) e `"use client"` no build.
+- [ ] 2.0: trocar Motion por CSS `linear()`/WAAPI (quebra a prop `transition`); prototipar interrupção antes.
+- [ ] 2.0: remover exports internos e simplificar `toast.promise`.
+
+## Regressão de isolamento das demos
+
+O site usa `portalTarget` para manter a prévia dentro da ilustração. Ao sair do
+playground, cancelar os timers e remover os toasts antes de iniciar a próxima demo.
+Para testar no console de `/play`, executar em uma aba visível:
+
+```js
+(async () => {
+  const buttons = [...document.querySelectorAll(".playground section:first-child button")];
+  for (const name of ["Loading", "Promise", "Upload", "Download", "Burst ×3"]) {
+    const button = buttons.find(b => b.textContent.trim() === name);
+    if (!button) throw Error(name);
+    button.click();
+  }
+  document.querySelector('header a[href="/"]').click();
+  await new Promise(resolve => setTimeout(resolve, 3500));
+  const items = document.querySelectorAll(".landscape [data-ezlet-toast]");
+  console.assert(items.length === 1 && items[0].dataset.variant === "success", "Demo anterior na landing");
+})();
+```

@@ -1,8 +1,8 @@
 import type { MDXComponents } from "mdx/types";
+import { CodeBlock } from "@/components/docs/code-block";
 import { InlineCode } from "@/components/docs/inline-code";
 import { PreviewBtn } from "@/components/docs/preview-btn";
 import { TabPanel } from "@/components/docs/tab-panel";
-import { cn } from "@/lib/utils";
 
 // Custom components available in every MDX file without importing.
 // HTML element overrides apply automatically to markdown output.
@@ -32,26 +32,7 @@ export const mdxComponents: MDXComponents = {
     <p className="text-[14px] leading-[1.65] text-[var(--color-muted-foreground)]">{children}</p>
   ),
 
-  // Block code — preserve the Shiki class (e.g. "shiki github-dark-dimmed") so that
-  // the CSS rule `.shiki span { color: var(--shiki-dark) }` can match the token spans.
-  // We intentionally don't spread ...rest to avoid Shiki's inline background-color.
-  pre: ({ children, className }) => (
-    <div className="overflow-hidden rounded-xl border border-[var(--color-site-border)] bg-[var(--color-card)]">
-      <pre
-        className={cn(
-          "overflow-x-auto px-4 py-2.5 text-[13px] leading-[1.2]",
-          "[&_.line]:block [&_.line]:min-h-[1em]",
-          className,
-        )}
-      >
-        {children}
-      </pre>
-    </div>
-  ),
-
-  // After Shiki transforms a fenced code block, the inner <code> element has no
-  // language-* class — its children are React span elements, not a plain string.
-  // Only apply InlineCode styling for true inline code (string children).
+  pre: CodeBlock,
   code: ({ className, children, ...rest }) => {
     if (className?.startsWith("language-") || typeof children !== "string") {
       return (

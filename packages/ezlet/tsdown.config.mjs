@@ -5,6 +5,8 @@ export default defineConfig({
   format: ["esm"],
   platform: "neutral",
   clean: true,
+  css: { minify: true },
+  banner: { js: '"use client";' },
   dts: true,
   sourcemap: true,
   deps: {

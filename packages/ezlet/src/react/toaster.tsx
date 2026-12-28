@@ -1,18 +1,19 @@
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { getStackTransform } from "../animation/geometry";
 import { exitSpring, expandSpring, reducedMotionTransition, stackSpring } from "../animation/springs";
-import { toast } from "../core/toast";
+import { setDefaultDuration } from "../core/store";
+import { holdTimers } from "../core/toast";
 import type { ToasterProps, ToastId, ToastT } from "../core/types";
 import { cx } from "../styles/utils";
-import { Ezlet } from "./ezlet";
-import { useDocumentVisibilityPause, useToasts } from "./hooks";
+import { Ezlet, type PillSize } from "./ezlet";
+import { useHoldWhileHidden, useToasts } from "./hooks";
 
 /** Visible offset of each collapsed card sitting behind the front one. */
 const PEEK = 14;
 /** Fallback height before a toast has been measured. */
-const DEFAULT_HEIGHT = 56;
+const DEFAULT_HEIGHT = 40;
 
 function getVerticalSide(position: NonNullable<ToasterProps["position"]>) {
   return position.startsWith("bottom") ? "bottom" : "top";
@@ -23,12 +24,14 @@ function getVisibleToasts(toasts: readonly ToastT[], limit: number) {
 }
 
 export function Toaster({
+  portalTarget,
   position = "top-center",
   theme = "system",
   visibleToasts = 3,
   expand,
   gap = 14,
   offset = 16,
+  duration,
   className,
   classNames,
   icons,
@@ -37,7 +40,8 @@ export function Toaster({
 }: ToasterProps) {
   const toasts = useToasts();
   const [hovered, setHovered] = useState(false);
-  const [heights, setHeights] = useState<Record<string, number>>({});
+  const [sizes, setSizes] = useState<Record<string, PillSize>>({});
+  const sectionRef = useRef<HTMLElement>(null);
   const shouldReduceMotion = useReducedMotion();
   const verticalSide = getVerticalSide(position);
   // `expand` forces the list open; otherwise hovering expands it.
@@ -47,59 +51,52 @@ export function Toaster({
   const exitTransition = shouldReduceMotion ? reducedMotionTransition : (transition?.expand ?? exitSpring);
   const visible = useMemo(() => getVisibleToasts(toasts, visibleToasts), [toasts, visibleToasts]);
 
-  const reportHeight = useCallback((id: ToastId, height: number) => {
-    setHeights((prev) => {
-      const key = String(id);
-      if (prev[key] === height) {
-        return prev;
-      }
-      return { ...prev, [key]: height };
-    });
+  useLayoutEffect(() => {
+    setDefaultDuration(duration);
+    return () => setDefaultDuration();
+  }, [duration]);
+
+  const reportSize = useCallback((id: ToastId, size: PillSize) => {
+    setSizes((prev) => (prev[String(id)] === size ? prev : { ...prev, [String(id)]: size }));
   }, []);
 
-  // Drop heights for toasts that are no longer rendered so the map can't grow forever.
+  // Drop sizes of toasts that are no longer rendered so the map can't grow forever.
   useEffect(() => {
-    setHeights((prev) => {
+    setSizes((prev) => {
       const liveIds = new Set(toasts.map((item) => String(item.id)));
-      const prevIds = Object.keys(prev);
-
-      if (prevIds.every((id) => liveIds.has(id)) && prevIds.length === liveIds.size) {
-        return prev;
-      }
-
-      const next: Record<string, number> = {};
-      for (const id of liveIds) {
-        const val = prev[id];
-        if (typeof val === "number") {
-          next[id] = val;
-        }
-      }
-      return next;
+      const entries = Object.entries(prev);
+      const live = entries.filter(([id]) => liveIds.has(id));
+      return live.length === entries.length ? prev : Object.fromEntries(live);
     });
   }, [toasts]);
 
-  const heightOf = useCallback((id: ToastId) => heights[String(id)] ?? DEFAULT_HEIGHT, [heights]);
+  const heightOf = (item: ToastT) => sizes[String(item.id)]?.height ?? DEFAULT_HEIGHT;
 
-  const totalHeight = useMemo(() => {
-    return visible.reduce((sum, item) => sum + heightOf(item.id), 0) + gap * Math.max(visible.length - 1, 0);
-  }, [visible, heightOf, gap]);
+  useHoldWhileHidden();
 
-  const pauseAll = useCallback(() => {
-    for (const item of visible) {
-      toast.pause(item.id);
+  // An element removed from under the pointer or focus never fires mouseleave/blur.
+  const isEmpty = visible.length === 0;
+  useEffect(() => {
+    if (isEmpty) {
+      return;
     }
-  }, [visible]);
-  const resumeAll = useCallback(() => {
-    for (const item of visible) {
-      toast.resume(item.id);
+    return () => {
+      setHovered(false);
+      holdTimers("hover", false);
+      holdTimers("focus", false);
+    };
+  }, [isEmpty]);
+  const releaseLostFocus = () => {
+    if (!sectionRef.current?.contains(document.activeElement)) {
+      holdTimers("focus", false);
     }
-  }, [visible]);
-
-  useDocumentVisibilityPause(pauseAll, resumeAll);
+  };
 
   const firstVisible = visible[0];
-  const frontHeight = firstVisible ? heightOf(firstVisible.id) : DEFAULT_HEIGHT;
-  const viewportHeight = expanded ? totalHeight : frontHeight;
+  const frontHeight = firstVisible ? heightOf(firstVisible) : DEFAULT_HEIGHT;
+  const totalHeight = visible.reduce((sum, item) => sum + heightOf(item) + gap, -gap);
+  // Running height of every toast in front of the one being rendered.
+  let heightSoFar = 0;
 
   if (typeof document === "undefined" || toasts.length === 0) {
     return null;
@@ -107,6 +104,7 @@ export function Toaster({
 
   return createPortal(
     <section
+      ref={sectionRef}
       className={cx(
         "ezlet-toaster",
         `ezlet-${position}`,
@@ -119,11 +117,17 @@ export function Toaster({
       data-position={position}
       onMouseEnter={() => {
         setHovered(true);
-        pauseAll();
+        holdTimers("hover", true);
       }}
       onMouseLeave={() => {
         setHovered(false);
-        resumeAll();
+        holdTimers("hover", false);
+      }}
+      onFocusCapture={() => holdTimers("focus", true)}
+      onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          holdTimers("focus", false);
+        }
       }}
       aria-label="Notifications"
       style={{ "--ezlet-offset": `${offset}px` } as React.CSSProperties}
@@ -133,19 +137,13 @@ export function Toaster({
         <motion.div
           className={cx("ezlet-viewport", classNames?.viewport)}
           data-ezlet-viewport=""
-          animate={{ height: viewportHeight }}
+          animate={{ height: expanded && !isEmpty ? totalHeight : frontHeight }}
           transition={stackTransition}
         >
-          <AnimatePresence>
+          <AnimatePresence onExitComplete={releaseLostFocus}>
             {visible.map((item, index) => {
-              // Cumulative measured height of every toast in front of this one.
-              let heightBefore = 0;
-              for (let i = 0; i < index; i += 1) {
-                const prevItem = visible[i];
-                if (prevItem) {
-                  heightBefore += heightOf(prevItem.id);
-                }
-              }
+              const heightBefore = heightSoFar;
+              heightSoFar += heightOf(item);
 
               const transform = getStackTransform({
                 index,
@@ -164,14 +162,11 @@ export function Toaster({
               return (
                 <motion.div
                   key={item.id}
-                  className={cx(
-                    "ezlet-stack-item",
-                    !expanded && index > 0 ? "ezlet-stack-item-collapsed" : "ezlet-stack-item-active",
-                  )}
+                  className="ezlet-stack-item"
                   initial={{ y: enterY, opacity: 0, scale: 0.6 }}
                   animate={{
                     y: transform.y,
-                    opacity: transform.opacity,
+                    opacity: 1,
                     scale: transform.scale,
                   }}
                   exit={{ y: enterY, opacity: 0, scale: 0.6, transition: exitTransition }}
@@ -183,9 +178,10 @@ export function Toaster({
                   <Ezlet
                     classNames={classNames}
                     collapsedLayer={!expanded && index > 0}
+                    frontSize={firstVisible && sizes[String(firstVisible.id)]}
                     icons={icons}
                     item={item}
-                    onHeight={reportHeight}
+                    onSize={reportSize}
                     renderToast={renderToast}
                     stacked={index > 0}
                     transition={transition}
@@ -198,6 +194,6 @@ export function Toaster({
         </motion.div>
       </MotionConfig>
     </section>,
-    document.body,
+    portalTarget ?? document.body,
   );
 }

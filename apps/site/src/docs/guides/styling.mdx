@@ -11,16 +11,31 @@ Override `--ezlet-*` tokens for theme-level changes. These affect all toasts glo
 ```css
 :root {
   --ezlet-bg: #1a1a1a;
-  --ezlet-color: #ffffff;
-  --ezlet-border-radius: 14px;
-  --ezlet-border: 1px solid rgba(255, 255, 255, 0.08);
+  --ezlet-fg: #ffffff;
+  --ezlet-muted: #a1a1aa;
+  --ezlet-border: rgba(255, 255, 255, 0.08); /* hairline color */
+  --ezlet-radius: 24px; /* expanded */
+  --ezlet-radius-compact: 20px; /* pill */
+  --ezlet-width: 380px; /* maximum, expanded */
   --ezlet-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
 }
 ```
 
+Also available: `--ezlet-font`, `--ezlet-success`, `--ezlet-error`, `--ezlet-info`, `--ezlet-warning`, and
+`--ezlet-loading`. A token you set applies to both light and dark themes; scope it to `.ezlet-theme-light` or
+`.ezlet-theme-dark` to target one.
+
+## Strict CSP
+
+Styles are injected in a `<style>` tag. If your policy blocks inline styles, import the file instead:
+
+```ts
+import "ezlet/styles.css";
+```
+
 ## classNames
 
-Target named slots — `toast`, `title`, `description`, `action`, `icon`:
+Target named slots — `toast`, `title`, `description`, `icon`, `actionButton`, `dismissButton`:
 
 ```tsx
 <Toaster
@@ -28,7 +43,7 @@ Target named slots — `toast`, `title`, `description`, `action`, `icon`:
     toast: "border border-zinc-800 bg-zinc-900",
     title: "font-semibold text-white",
     description: "text-zinc-400",
-    action: "bg-zinc-700 hover:bg-zinc-600 text-white",
+    actionButton: "bg-zinc-700 hover:bg-zinc-600 text-white",
   }}
 />
 ```

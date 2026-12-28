@@ -1,61 +1,60 @@
 import { motion, useReducedMotion } from "motion/react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { morphSpring, reducedMotionTransition } from "../animation/springs";
 import { toast } from "../core/toast";
 import type { ToastClassNames, ToasterProps, ToasterTransition, ToastId, ToastT } from "../core/types";
 import { cx } from "../styles/utils";
 import { MorphContent } from "./morph-content";
-import { ToastItem } from "./toast-item";
+import { renderMessage, ToastItem } from "./toast-item";
+
+export interface PillSize {
+  width: number;
+  height: number;
+}
 
 interface EzletProps {
   item: ToastT;
   classNames?: ToastClassNames;
   collapsedLayer?: boolean;
+  /** Size of the front pill; collapsed layers take its shape. */
+  frontSize?: PillSize;
   icons?: ToasterProps["icons"];
   renderToast?: ToasterProps["renderToast"];
   stacked?: boolean;
-  onHeight?: (id: ToastId, height: number) => void;
+  onSize?: (id: ToastId, size: PillSize) => void;
   transition?: ToasterTransition;
   expanded?: boolean;
 }
 
-const IS_TEST = typeof process !== "undefined" && process.env.NODE_ENV === "test";
+/** Land as a compact pill first, then open. */
+const PEEK_DELAY = 350;
+/** How long a toast that never expires stays open before going back to a pill. */
+const PEEK_DURATION = 2500;
+const COLLAPSE_WIDTH_DELAY = 0.12;
+/** Below this the front pill is compact, so layers use the compact radius. */
+const COMPACT_MAX_HEIGHT = 48;
 
 function useMeasuredSize() {
   const ref = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  const [size, setSize] = useState<PillSize | null>(null);
 
-  const measure = useCallback(() => {
+  useLayoutEffect(() => {
     const el = ref.current;
     if (!el) {
       return;
     }
-
-    const next = {
-      width: el.offsetWidth,
-      height: el.offsetHeight,
-    };
-
-    setSize((prev) => {
-      if (prev?.width === next.width && prev.height === next.height) {
-        return prev;
+    const measure = () => {
+      const { offsetWidth: width, offsetHeight: height } = el;
+      // Collapsed layers have no content; keep the last real size for when they open again.
+      if (width) {
+        setSize((prev) => (prev?.width === width && prev.height === height ? prev : { width, height }));
       }
-      return next;
-    });
-  }, []);
-
-  useLayoutEffect(measure, [measure]);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof ResizeObserver === "undefined") {
-      return;
-    }
-
+    };
+    measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [measure]);
+  }, []);
 
   return [ref, size] as const;
 }
@@ -64,52 +63,54 @@ export function Ezlet({
   item,
   classNames,
   collapsedLayer,
+  frontSize,
   icons,
   renderToast,
   stacked,
-  onHeight,
+  onSize,
   transition,
   expanded: expandedProp,
 }: EzletProps) {
   const shouldReduceMotion = useReducedMotion();
-  const shellRef = useRef<HTMLDivElement>(null);
-  const [sizerRef, size] = useMeasuredSize();
+  const [sizerRef, measured] = useMeasuredSize();
 
   const [hovered, setHovered] = useState(false);
-  const [autoExpanded, setAutoExpanded] = useState(IS_TEST);
+  const [peeking, setPeeking] = useState(false);
   const [swipeX, setSwipeX] = useState(0);
 
-  // Peek open once after mount. Not keyed on `collapsedLayer`: re-running would re-peek every
-  // time the toast moves in the stack, and clearing midway could leave it stuck open.
+  const isCustom = Boolean(item.render || renderToast);
+  const hasDetails = isCustom || renderMessage(item.description) !== null || Boolean(item.action);
+  // Finite toasts stay open until they leave, and an action must stay reachable without hover.
+  const folds = (item.duration <= 0 || !Number.isFinite(item.duration)) && !item.action;
+
   useEffect(() => {
-    if (IS_TEST) {
-      return;
-    }
-
-    const expandTimer = setTimeout(() => setAutoExpanded(true), 350);
-    const collapseTimer = setTimeout(() => setAutoExpanded(false), 2850);
-
-    return () => {
-      clearTimeout(expandTimer);
-      clearTimeout(collapseTimer);
-    };
+    const timer = setTimeout(() => setPeeking(true), PEEK_DELAY);
+    return () => clearTimeout(timer);
   }, []);
 
-  const expanded = !collapsedLayer && (expandedProp || autoExpanded || hovered);
-
-  // Report the pill's real height so the toaster can lay out the expanded list.
+  // Every update reopens the pill, so a promise result is never announced while folded.
+  const bornAt = useRef(item.updatedAt);
   useEffect(() => {
-    const el = shellRef.current;
-    if (!el || !onHeight) {
+    if (item.updatedAt !== bornAt.current) {
+      setPeeking(true);
+    }
+    if (!folds) {
       return;
     }
-    const report = () => onHeight(item.id, size?.height ?? el.offsetHeight);
-    report();
-    const observer = new ResizeObserver(report);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [item.id, onHeight, size?.height]);
+    const timer = setTimeout(() => setPeeking(false), PEEK_DELAY + PEEK_DURATION);
+    return () => clearTimeout(timer);
+  }, [item.updatedAt, folds]);
 
+  const expanded = !collapsedLayer && Boolean(expandedProp || hovered || (peeking && hasDetails));
+  const detailed = isCustom || (expanded && hasDetails);
+
+  useEffect(() => {
+    if (measured) {
+      onSize?.(item.id, measured);
+    }
+  }, [item.id, onSize, measured]);
+
+  const size = collapsedLayer ? (frontSize ?? measured) : measured;
   const isFirstSize = useRef(true);
   useEffect(() => {
     if (size) {
@@ -117,28 +118,22 @@ export function Ezlet({
     }
   }, [size]);
 
-  const baseTransition = shouldReduceMotion ? reducedMotionTransition : (transition?.morph ?? morphSpring);
+  const morph = shouldReduceMotion ? reducedMotionTransition : (transition?.morph ?? morphSpring);
+  const widthTransition = shouldReduceMotion
+    ? morph
+    : { ...morph, delay: expanded ? 0 : COLLAPSE_WIDTH_DELAY };
   const activeTransition = isFirstSize.current
     ? ({ type: "tween", duration: 0 } as const)
-    : shouldReduceMotion
-      ? reducedMotionTransition
-      : {
-          ...baseTransition,
-          width: {
-            ...baseTransition,
-            delay: expanded ? 0 : 0.12,
-          },
-          height: {
-            ...baseTransition,
-            delay: 0,
-          },
-          x: { type: "spring", bounce: 0, duration: 0.35 },
-        };
+    : {
+        ...morph,
+        width: widthTransition,
+        x: shouldReduceMotion ? morph : ({ type: "spring", bounce: 0, duration: 0.35 } as const),
+      };
   const contentKey = `${item.variant}:${collapsedLayer ? "layer" : "full"}`;
+  const shellDetailed = collapsedLayer && size ? size.height > COMPACT_MAX_HEIGHT : detailed;
 
   return (
     <motion.div
-      ref={shellRef}
       className={cx(
         "ezlet-shell",
         `ezlet-toast-${item.variant}`,
@@ -148,6 +143,7 @@ export function Ezlet({
       data-status={item.status}
       data-variant={item.variant}
       data-expanded={expanded ? "true" : "false"}
+      data-detailed={shellDetailed ? "true" : "false"}
       drag={item.dismissible && !stacked ? "x" : false}
       dragConstraints={{ left: 0, right: 0 }}
       dragElastic={0.18}
@@ -177,11 +173,13 @@ export function Ezlet({
             <ToastItem
               classNames={classNames}
               collapsedLayer={collapsedLayer}
+              detailed={detailed}
               expanded={expanded}
               icons={icons}
               item={item}
               stacked={stacked}
-              transition={transition}
+              iconTransition={transition?.icon}
+              layoutTransition={widthTransition}
             />
           )}
         </MorphContent>

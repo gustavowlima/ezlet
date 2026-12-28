@@ -23,9 +23,11 @@ import { Toaster } from "ezlet";
 
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
-| `position` | `ToastPosition` | `"bottom-right"` | Where toasts appear on screen. |
+| `portalTarget` | `HTMLElement` | `document.body` | Parent element for the portal. Use absolute positioning inside a positioned parent for an embedded preview. |
+| `position` | `ToastPosition` | `"top-center"` | Where toasts appear on screen. |
 | `visibleToasts` | `number` | `3` | Max number of toasts visible at once. |
 | `expand` | `boolean` | `false` | Show all toasts expanded by default. |
+| `duration` | `number` | `4000` | Default auto-dismiss delay in ms for toasts without their own. |
 | `gap` | `number` | `14` | Gap between stacked toasts in pixels. |
 | `offset` | `number` | `16` | Margin from the viewport edge. |
 | `theme` | `ToastTheme` | `"system"` | `"dark"`, `"light"`, or `"system"`. |

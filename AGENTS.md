@@ -113,8 +113,10 @@ cd apps/site && bun run build
 - Preserve stable `data-*` hooks and CSS variables when changing the component.
 - The library should not require Tailwind, but it must remain easy to customize with Tailwind.
 - **Custom toasts**: when `item.render` is set (`hasCustomContent`), the library suppresses the built-in dismiss/action button group. The custom render function owns its entire layout and is responsible for its own dismiss UX.
-- **Border-radius morphing**: `border-radius` is managed by CSS `transition` on `.ezlet-shell`, not by Framer Motion. Use a concrete pixel value (e.g. `28px`) for the compact state — never `999px`, which causes interpolation glitches due to browser clamping.
-- **Staged dimension animation**: when expanding, width animates first; height follows with a delay. When collapsing, height animates first; width follows with a delay. This is set via per-property transition delays on the `activeTransition` object in `Ezlet.tsx`.
+- **Border-radius morphing**: `border-radius` is managed by CSS `transition` on `.ezlet-shell`, not by Framer Motion. Use concrete pixel values (`20px` compact, `28px` expanded) — never `999px`, which causes interpolation glitches due to browser clamping.
+- **Staged dimension animation**: when expanding, width and height grow together. When collapsing, height animates first; width follows with a delay. Content uses the same transition as the width (`layoutTransition`) so it travels with the pill's edges. Set in `ezlet.tsx`.
+- **Expansion**: a toast lands as a compact pill and opens only if it has something to reveal (description, action, custom content). Finite toasts and toasts with an action stay open until they leave; other persistent toasts fold back and reopen on every update.
+- **Styles**: `index.ts` injects `ezlet.css` at runtime; do not `import` CSS from the JS output, it breaks Node SSR. Public `--ezlet-*` tokens are read with a private `--_*` fallback and never declared by the library.
 - **`toast.custom()` crossfade pattern**: for custom toasts with two states (compact/expanded), use two absolutely-positioned overlapping layers with `opacity` + `filter: blur()` + `transform: scale()` crossfades. The outer container transitions `width` and `height` explicitly with a delay so the outgoing content finishes fading before the container resizes.
 
 ## Website Conventions

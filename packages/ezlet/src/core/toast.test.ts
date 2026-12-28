@@ -149,4 +149,33 @@ describe("toast api", () => {
       variant: "error",
     });
   });
+
+  test("a settled promise auto closes", async () => {
+    await toast.promise(Promise.resolve(1), {
+      messages: { loading: "Saving", success: "Saved", error: "Failed" },
+    });
+
+    jest.advanceTimersByTime(4220);
+    expect(toastStore.getSnapshot()).toEqual([]);
+  });
+
+  test("a promise-level duration applies to the result", async () => {
+    await toast.promise(Promise.resolve(1), {
+      duration: 9000,
+      messages: { loading: "Saving", success: "Saved", error: "Failed" },
+    });
+
+    expect(toastStore.getSnapshot()[0]?.duration).toBe(9000);
+  });
+
+  test("calls onDismiss once however many times it is dismissed", () => {
+    const onDismiss = mock((_: unknown) => {});
+    const id = toast("Once", { onDismiss });
+
+    toast.dismiss(id);
+    toast.dismiss(id);
+    toast.dismiss();
+
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
 });

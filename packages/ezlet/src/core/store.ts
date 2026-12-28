@@ -13,13 +13,19 @@ export interface ToastStore {
 let counter = 0;
 
 const DEFAULT_DURATION = 4000;
+const sharedDefaults = { duration: DEFAULT_DURATION };
+
+/** Set by `<Toaster duration>`; applies to toasts that don't bring their own duration. */
+export function setDefaultDuration(duration = DEFAULT_DURATION) {
+  sharedDefaults.duration = duration;
+}
 
 function createId(): ToastId {
   counter += 1;
   return counter;
 }
 
-function toToast(options: ToastOptions): ToastT {
+function toToast(options: ToastOptions, defaultDuration: number): ToastT {
   const now = options.createdAt ?? Date.now();
 
   return {
@@ -27,7 +33,7 @@ function toToast(options: ToastOptions): ToastT {
     title: options.title,
     description: options.description,
     variant: options.variant ?? "default",
-    duration: options.duration ?? DEFAULT_DURATION,
+    duration: options.duration ?? defaultDuration,
     dismissible: options.dismissible ?? true,
     action: options.action,
     icon: options.icon,
@@ -42,6 +48,10 @@ function toToast(options: ToastOptions): ToastT {
 }
 
 export function createToastStore(): ToastStore {
+  return buildStore({ duration: DEFAULT_DURATION });
+}
+
+function buildStore(defaults: { duration: number }): ToastStore {
   let toasts: ToastT[] = [];
   const listeners = new Set<ToastListener>();
 
@@ -70,7 +80,7 @@ export function createToastStore(): ToastStore {
     },
 
     add(options) {
-      const toast = toToast(options);
+      const toast = toToast(options, defaults.duration);
       replace([toast, ...toasts.filter((item) => item.id !== toast.id)]);
       return toast;
     },
@@ -83,11 +93,15 @@ export function createToastStore(): ToastStore {
         }
 
         const now = Math.max(Date.now(), toast.updatedAt + 1);
+        // A loading toast never expires; don't let its Infinity leak into the state that replaces it.
+        const settled =
+          toast.variant === "loading" && options.variant !== undefined && options.variant !== "loading";
 
         updated = {
           ...toast,
           ...options,
           id: toast.id,
+          duration: options.duration ?? (settled ? defaults.duration : toast.duration),
           createdAt: toast.createdAt,
           updatedAt: now,
           status: "visible",
@@ -108,7 +122,7 @@ export function createToastStore(): ToastStore {
       const dismissed: ToastT[] = [];
       const now = Date.now();
       const nextToasts = toasts.map((toast) => {
-        if (id !== undefined && toast.id !== id) {
+        if (toast.status === "dismissed" || (id !== undefined && toast.id !== id)) {
           return toast;
         }
 
@@ -151,7 +165,7 @@ export function createToastStore(): ToastStore {
   };
 }
 
-export const toastStore = createToastStore();
+export const toastStore = buildStore(sharedDefaults);
 
 export function resetToastCounterForTests() {
   counter = 0;

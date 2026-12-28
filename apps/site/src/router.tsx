@@ -8,9 +8,9 @@ import {
   RouterProvider,
   useRouterState,
 } from "@tanstack/react-router";
-import { Toaster } from "ezlet";
+import { Toaster, toast } from "ezlet";
 import { Github } from "lucide-react";
-import type { ComponentType, ReactNode } from "react";
+import { type ComponentType, type ReactNode, useEffect } from "react";
 import { ThemeToggle } from "@/components/motion/theme-toggle";
 import { mdxComponents } from "@/docs/mdx-components";
 import type { DocMeta } from "@/docs/types";
@@ -38,6 +38,7 @@ function RootShell() {
     <div className="min-h-dvh bg-[var(--color-site-bg)] text-[var(--color-foreground)]">
       {pathname.startsWith("/docs") ? <Toaster position="bottom-right" /> : null}
       <header
+        data-site-header
         className="sticky top-0 z-50 border-b border-[var(--color-site-border)] bg-[var(--color-site-bg)]/90 backdrop-blur-lg"
         style={{ viewTransitionName: "site-header" }}
       >
@@ -88,16 +89,22 @@ function NavLink({ to, children }: { to: string; children: ReactNode }) {
 // ── Docs layout ───────────────────────────────────────────────────────────────
 
 function DocsLayout() {
+  useEffect(
+    () => () => {
+      toast.remove();
+    },
+    [],
+  );
   return (
     <div
-      className="mx-auto flex w-full max-w-[1200px] flex-col px-4 sm:px-6 lg:flex-row lg:items-start"
+      className="docs mx-auto flex w-full max-w-[1200px] flex-col px-4 sm:px-6 lg:flex-row lg:items-start"
       style={{ viewTransitionName: "docs-layout" }}
     >
-      <aside className="w-full border-b border-[var(--color-site-border)] py-6 lg:sticky lg:top-14 lg:w-[220px] lg:shrink-0 lg:self-start lg:border-b-0 lg:py-10 lg:pr-6">
-        <div className="max-h-none overflow-visible lg:max-h-[calc(100vh-3.5rem)] lg:overflow-y-auto">
+      <aside className="w-full border-b border-[var(--color-site-border)] py-3 lg:sticky lg:top-20 lg:w-[220px] lg:shrink-0 lg:self-start lg:border-b-0 lg:py-8 lg:pr-6">
+        <div className="flex gap-1 overflow-x-auto lg:block lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
           <SideSection label="Basics">
             <SideLink to="/docs" exact>
-              Kickstart
+              Getting started
             </SideLink>
           </SideSection>
           <SideSection label="API">
@@ -112,8 +119,8 @@ function DocsLayout() {
           </SideSection>
         </div>
       </aside>
-      <div className="hidden w-px shrink-0 bg-[var(--color-site-border)] lg:block" />
-      <section className="min-w-0 flex-1 py-8 lg:py-10 lg:pl-10">
+      <div className="hidden w-px shrink-0 bg-[var(--color-site-border)] lg:block lg:self-stretch" />
+      <section className="min-w-0 flex-1 py-8 lg:py-10 lg:pl-16">
         <Outlet />
       </section>
     </div>
@@ -122,11 +129,11 @@ function DocsLayout() {
 
 function SideSection({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="mb-7">
-      <div className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--color-muted-foreground)]/60">
+    <div className="flex shrink-0 lg:mb-8 lg:block">
+      <div className="mb-2 hidden px-3 text-[11px] lg:block font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
         {label}
       </div>
-      <div className="flex flex-col gap-0.5">{children}</div>
+      <div className="flex gap-1 lg:flex-col">{children}</div>
     </div>
   );
 }
@@ -135,7 +142,7 @@ function SideLink({ to, children, exact = false }: { to: string; children: React
   return (
     <Link
       to={to}
-      className="block rounded-md px-3 py-1.5 text-[14px] text-[var(--color-muted-foreground)] transition-colors hover:text-[var(--color-foreground)] data-[status=active]:bg-[var(--color-foreground)]/[0.07] data-[status=active]:text-[var(--color-foreground)]"
+      className="block rounded-lg px-3 py-2 text-[14px] text-[var(--color-muted-foreground)] transition-colors hover:text-[var(--color-foreground)] data-[status=active]:bg-[var(--color-foreground)]/[0.07] data-[status=active]:text-[var(--color-foreground)]"
       activeOptions={{ exact }}
       activeProps={{ "data-status": "active" }}
       viewTransition
@@ -149,8 +156,9 @@ function SideLink({ to, children, exact = false }: { to: string; children: React
 
 function DocsMdxPage({ Component, meta }: { Component: ComponentType; meta: DocMeta }) {
   return (
-    <article className="max-w-none space-y-8 lg:max-w-[700px]">
-      <header className="space-y-2">
+    <article className="max-w-none space-y-8 lg:max-w-[760px]">
+      <header className="page-title">
+        <span>Documentation / {meta.section}</span>
         <h1 className="text-[22px] font-bold tracking-tight text-[var(--color-foreground)] sm:text-[26px]">
           {meta.title}
         </h1>

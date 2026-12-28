@@ -17,26 +17,10 @@ export function App() {
 }
 ```
 
-Base styles are injected automatically by the toaster. If you want to manage CSS manually, import
-the stylesheet and disable injection:
+Base styles are injected automatically. If a strict CSP blocks inline styles, import the stylesheet
+instead with `import "ezlet/styles.css"`.
 
-```tsx
-import { Toaster } from "ezlet";
-import "ezlet/styles.css";
-
-<Toaster injectStyles={false} />;
-```
-
-For Tailwind-only styling, skip the default CSS:
-
-```tsx
-<Toaster
-  unstyled
-  classNames={{
-    toast: "grid min-h-14 w-96 grid-cols-[auto_1fr_auto] items-center gap-3 rounded-2xl bg-black px-4 text-white",
-  }}
-/>;
-```
+Customize with `--ezlet-*` CSS variables or the `classNames` slots.
 
 Promise lifecycle keeps the same toast id, so the island morphs from loading to final state:
 
@@ -71,10 +55,8 @@ bun run lint
 bun run build
 ```
 
-Run the playground:
+Run the website and playground (`apps/site`):
 
 ```bash
 bun run dev
 ```
-
-The playground uses `Bun.serve()` with HTML imports and lives in `playground/`.

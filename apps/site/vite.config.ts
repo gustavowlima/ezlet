@@ -26,6 +26,7 @@ export default defineConfig({
             {
               themes: { dark: "github-dark-dimmed", light: "github-light" },
               defaultColor: false,
+              addLanguageClass: true,
             },
           ],
         ],
@@ -37,7 +38,7 @@ export default defineConfig({
   resolve: {
     alias: {
       "ezlet/styles.css": path.resolve(rootDir, "../../packages/ezlet/src/styles/ezlet.css"),
-      "ezlet": path.resolve(rootDir, "../../packages/ezlet/src/index.ts"),
+      ezlet: path.resolve(rootDir, "../../packages/ezlet/src/index.ts"),
       "@": path.resolve(rootDir, "src"),
     },
   },

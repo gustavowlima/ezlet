@@ -32,7 +32,7 @@
     "packages/ezlet/test",
     "packages/ezlet/scripts",
     "packages/ezlet/bunfig.toml",
-    "packages/ezlet/tsdown.config.ts",
+    "packages/ezlet/tsdown.config.mjs",
     "apps/site/src",
     "apps/site/vite.config.ts"
   ],

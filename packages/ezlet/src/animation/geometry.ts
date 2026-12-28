@@ -1,7 +1,6 @@
 export interface StackTransform {
   y: number;
   scale: number;
-  opacity: number;
   zIndex: number;
 }
 
@@ -41,7 +40,6 @@ export function getStackTransform({
     return {
       y: direction * (heightBefore + gap * index),
       scale: 1,
-      opacity: 1,
       zIndex,
     };
   }
@@ -49,7 +47,6 @@ export function getStackTransform({
   return {
     y: direction * index * peek,
     scale: Math.max(1 - index * 0.06, 0.82),
-    opacity: 1,
     zIndex,
   };
 }

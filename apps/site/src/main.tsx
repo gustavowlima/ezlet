@@ -7,7 +7,7 @@ import {
   toast,
 } from "ezlet";
 import { motion } from "motion/react";
-import { type CSSProperties, type ReactNode, useMemo, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from "react";
 import { ShikiCodeBlock } from "@/components/docs/shiki-code-block";
 import { Button, type ButtonState, StatefulButton } from "@/components/motion/button";
 import { RangeSlider } from "@/components/motion/range-slider";
@@ -90,42 +90,60 @@ export function App() {
 
   // ── demos ──────────────────────────────────────────────────────────────────
 
+  const [timers] = useState(() => new Set<number>());
+  useEffect(
+    () => () => {
+      for (const id of timers) window.clearTimeout(id);
+      timers.clear();
+      toast.remove();
+    },
+    [timers],
+  );
+
+  function later(callback: () => void, delay: number) {
+    const id = window.setTimeout(() => {
+      timers.delete(id);
+      callback();
+    }, delay);
+    timers.add(id);
+  }
+
   function promiseDemo() {
     setPromiseState("loading");
     const p = new Promise<string>((resolve, reject) =>
-      setTimeout(
+      later(
         () => (Math.random() > 0.25 ? resolve("backup_v4.tar.gz") : reject(new Error("Network congestion"))),
         2000,
       ),
     );
-    p.then(
-      () => {
-        setPromiseState("success");
-        setTimeout(() => setPromiseState("idle"), 2000);
-      },
-      () => {
-        setPromiseState("error");
-        setTimeout(() => setPromiseState("idle"), 2500);
-      },
-    );
-    void toast.promise(p, {
-      messages: {
-        loading: "Saving database state",
-        success: (f: string) => `Saved ${f}`,
-        error: (e: unknown) => `Failed: ${e instanceof Error ? e.message : String(e)}`,
-      },
-      success: { description: "Ready for download." },
-      error: { duration: 5000 },
-    });
+    void toast
+      .promise(p, {
+        messages: {
+          loading: "Saving database state",
+          success: (f: string) => `Saved ${f}`,
+          error: (e: unknown) => `Failed: ${e instanceof Error ? e.message : String(e)}`,
+        },
+        success: { description: "Ready for download." },
+        error: { duration: 5000 },
+      })
+      .then(
+        () => {
+          setPromiseState("success");
+          later(() => setPromiseState("idle"), 2000);
+        },
+        () => {
+          setPromiseState("error");
+          later(() => setPromiseState("idle"), 2500);
+        },
+      );
   }
 
   function uploadDemo() {
     const id = toast.loading("Preparing upload…", { description: "Verifying document.pdf…" });
     let p = 0;
-    const iv = setInterval(() => {
+    function tick() {
       p += 15;
       if (p >= 100) {
-        clearInterval(iv);
         toast.update(id, {
           title: "Upload complete!",
           description: "document.pdf saved.",
@@ -137,8 +155,10 @@ export function App() {
           title: "Uploading document.pdf",
           description: <ProgressBar value={p} speed="12.4 MB/s" color="bg-blue-500" />,
         });
+        later(tick, 400);
       }
-    }, 400);
+    }
+    later(tick, 400);
   }
 
   function downloadDemo() {
@@ -146,10 +166,9 @@ export function App() {
       description: "Connecting for database.sql…",
     });
     let p = 0;
-    const iv = setInterval(() => {
+    function tick() {
       p += 10;
       if (p >= 100) {
-        clearInterval(iv);
         toast.update(id, {
           title: "Download complete!",
           description: "database.sql is ready.",
@@ -168,22 +187,24 @@ export function App() {
           title: "Downloading database.sql",
           description: <ProgressBar value={p} speed="4.8 MB/s" color="bg-indigo-500" />,
         });
+        later(tick, 300);
       }
-    }, 300);
+    }
+    later(tick, 300);
   }
 
   function burst() {
-    setTimeout(
+    later(
       () =>
         toast.info("Flight mode armed", { description: "Stacking shows newest in front.", duration: 15_000 }),
       0,
     );
-    setTimeout(
+    later(
       () =>
         toast.success("Backup complete", { description: "Ezlet morphs without freezing.", duration: 15_000 }),
       120,
     );
-    setTimeout(
+    later(
       () =>
         toast.error("Payment failed", {
           description: "Errors use assertive live regions.",
@@ -565,20 +586,20 @@ toast.error("Payment failed", {
 
   return (
     <>
-      <div className="min-h-[calc(100dvh-3.5rem)] px-4 py-8 sm:px-6 sm:py-12">
-        <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-8">
-          <header className="flex max-w-[680px] flex-col gap-2">
+      <div className="playground px-4 py-8 sm:px-6 sm:py-12">
+        <div className="mx-auto flex w-full max-w-[1152px] flex-col gap-8">
+          <header className="page-title">
             <h1 className="text-[36px] font-bold leading-none tracking-[-0.03em] text-[var(--color-foreground)] sm:text-[44px] lg:text-[52px]">
-              Playground.
+              Playground
             </h1>
             <p className="text-[14px] leading-relaxed text-[var(--color-muted-foreground)] sm:text-[15px]">
-              Dynamic Island-style toasts. Morphing pill, spring physics, Sonner stacking.
+              Choose a toast to preview it, tune the motion, then copy the React code.
             </p>
           </header>
 
           <Divider />
 
-          <div className="grid gap-8 lg:grid-cols-[minmax(0,560px)_minmax(420px,1fr)] lg:items-start">
+          <div className="grid gap-8 lg:gap-14 lg:grid-cols-[minmax(0,530px)_minmax(420px,1fr)] lg:items-start">
             <div className="flex min-w-0 flex-col gap-8">
               <section className="flex flex-col gap-3">
                 <Label>Toast type</Label>
@@ -593,6 +614,7 @@ toast.error("Payment failed", {
                         setCodeTab("action");
                         action.fn();
                       }}
+                      aria-pressed={action.id === selectedActionId}
                       className="justify-start"
                     >
                       <span className="size-[7px] shrink-0 rounded-full" style={{ background: action.dot }} />
@@ -634,6 +656,7 @@ toast.error("Payment failed", {
                   {positions.map((pos) => (
                     <Button
                       key={pos}
+                      aria-pressed={pos === position}
                       variant={pos === position ? "primary" : "secondary"}
                       size="sm"
                       onClick={() => setPosition(pos)}
@@ -651,6 +674,7 @@ toast.error("Payment failed", {
                   {(["dark", "light", "system"] as ToastTheme[]).map((t) => (
                     <Button
                       key={t}
+                      aria-pressed={theme === t}
                       variant={theme === t ? "primary" : "secondary"}
                       size="sm"
                       onClick={() => setTheme(t)}
@@ -659,6 +683,7 @@ toast.error("Payment failed", {
                     </Button>
                   ))}
                   <Button
+                    aria-pressed={expanded}
                     variant={expanded ? "primary" : "secondary"}
                     size="sm"
                     onClick={() => setExpanded((v) => !v)}
@@ -677,6 +702,7 @@ toast.error("Payment failed", {
                   {(Object.keys(softnessPresets) as Array<keyof typeof softnessPresets>).map((key) => (
                     <Button
                       key={key}
+                      aria-pressed={softness === key}
                       variant={softness === key ? "primary" : "secondary"}
                       size="sm"
                       onClick={() => setSoftness(key)}
@@ -717,7 +743,7 @@ toast.error("Payment failed", {
           <Divider />
 
           <footer className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <span className="text-[12px] text-[var(--color-muted-foreground)]/40">MIT License</span>
+            <span className="text-[12px] text-[var(--color-muted-foreground)]">MIT License</span>
           </footer>
         </div>
       </div>
@@ -765,7 +791,7 @@ function PlaygroundCodePanel({
   }
 
   return (
-    <aside className="min-w-0 lg:sticky lg:top-20">
+    <aside className="min-w-0 lg:sticky lg:top-24">
       <div className="overflow-hidden rounded-xl border border-[var(--color-site-border)] bg-[var(--color-card)]">
         <div className="flex flex-col gap-3 border-b border-[var(--color-site-border)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <Tabs
@@ -898,11 +924,7 @@ function indent(value: string, spaces: number) {
 }
 
 function Label({ children }: { children: ReactNode }) {
-  return (
-    <span className="text-[11px] font-semibold tracking-[0.08em] uppercase text-[var(--color-muted-foreground)]/60">
-      {children}
-    </span>
-  );
+  return <span className="text-base font-semibold tracking-tight">{children}</span>;
 }
 
 function Divider() {

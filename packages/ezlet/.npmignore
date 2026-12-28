@@ -8,4 +8,4 @@ node_modules
 *.test.tsx
 bunfig.toml
 tsconfig.json
-tsdown.config.ts
+tsdown.config.mjs

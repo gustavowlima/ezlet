@@ -19,8 +19,8 @@ toast.error("Upload failed");  // role="alert"   — assertive
 
 | Key | Action |
 |-----|--------|
-| `Tab` | Focus the toast's action button (if present). |
-| `Escape` | Dismiss the focused toast. |
+| `Tab` | Focus the toast, then its action and dismiss buttons. Timers pause while focus is inside. |
+| `Escape` / `Delete` / `Backspace` | Dismiss the focused toast. |
 | `Enter` / `Space` | Activate the focused action button. |
 
 ## Reduced motion
@@ -36,4 +36,4 @@ When `prefers-reduced-motion: reduce` is active, all spring animations are repla
 
 ## Semantic structure
 
-Each toast renders as a `<li>` inside a `<ol aria-live>` region. The `aria-label` on the list describes its purpose to assistive technology.
+Toasts render inside a `<section aria-label="Notifications">` landmark. Each one carries its own `role` and `aria-live`; collapsed cards behind the front toast are hidden from assistive technology.

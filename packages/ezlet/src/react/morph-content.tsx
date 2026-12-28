@@ -36,7 +36,7 @@ export function MorphContent({ contentKey, children, reduceMotion }: MorphConten
       : [
           { key: lastKey.current, node: lastChildren.current },
           { key: contentKey, node: children },
-        ].slice(-2);
+        ];
 
     setLayers(nextLayers);
     lastKey.current = contentKey;
@@ -55,16 +55,7 @@ export function MorphContent({ contentKey, children, reduceMotion }: MorphConten
       return;
     }
 
-    const timer = setTimeout(() => {
-      setLayers((prev) => {
-        if (prev.length <= 1) {
-          return prev;
-        }
-
-        const last = prev[prev.length - 1];
-        return last ? [last] : prev;
-      });
-    }, EXIT_MS);
+    const timer = setTimeout(() => setLayers((prev) => prev.slice(-1)), EXIT_MS);
 
     return () => clearTimeout(timer);
   }, [layers, reduceMotion]);

@@ -17,7 +17,7 @@ export function App() {
 }
 ```
 
-Base styles are included by the package import. Customize the default skin with CSS variables or
+Base styles are injected automatically (with a strict CSP, import `ezlet/styles.css`). Customize the default skin with CSS variables or
 slot classes:
 
 ```tsx

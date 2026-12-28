@@ -14,11 +14,14 @@ Use `classNames` to layer Tailwind utilities on top of Ezlet's base layout:
     toast: "rounded-2xl border border-zinc-800 bg-zinc-950 text-zinc-50 shadow-2xl",
     title: "text-sm font-medium",
     description: "text-sm text-zinc-400",
-    action: "rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-medium hover:bg-zinc-700",
+    actionButton: "rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-medium hover:bg-zinc-700",
     icon: "text-current",
   }}
 />
 ```
+
+Tailwind v4 puts utilities in a CSS layer, and unlayered styles always beat layered ones. Where a utility
+overrides something Ezlet already sets, add `!` (`bg-zinc-950!`) or use the `--ezlet-*` variables.
 
 ## data-* attributes
 
@@ -31,7 +34,7 @@ Stable `data-*` hooks let you target variant and state in CSS or Tailwind varian
 [data-variant="info"]    { --ezlet-bg: #0c1a4a; }
 
 /* Expanded state */
-[data-expanded="true"] .toast-icon {
+[data-expanded="true"] .ezlet-icon {
   transform: scale(1.1);
 }
 ```
